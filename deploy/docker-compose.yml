@@ -1,0 +1,61 @@
+version: '3.8'
+
+services:
+  # The Glia Legal Agent API
+  glia-agent:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    ports:
+      - "8080:8080"
+      - "9090:9090"
+    environment:
+      - LLAMA3_API_URL=http://vllm-llama:8000/v1/chat/completions
+      - JAIS_API_URL=http://vllm-jais:8001/v1/chat/completions
+      - KEYCLOAK_URL=http://keycloak:8080/auth/
+    depends_on:
+      - vllm-llama
+      - vllm-jais
+      - chromadb
+      - keycloak
+
+  # Local Model: LLaMA 3 8B Instruct (vLLM) - Scaled down for Mac CPU testing
+  vllm-llama:
+    image: vllm/vllm-openai:latest
+    ports:
+      - "8000:8000"
+    command: [ "--model", "meta-llama/Meta-Llama-3-8B-Instruct" ]
+
+  # Local Model: Jais 13B (vLLM) - Scaled down for Mac CPU testing
+  vllm-jais:
+    image: vllm/vllm-openai:latest
+    ports:
+      - "8001:8001"
+    command: [ "--model", "core42/jais-13b-chat" ]
+
+  # Local Vector DB: ChromaDB
+  chromadb:
+    image: chromadb/chroma:latest
+    ports:
+      - "8002:8000"
+    volumes:
+      - chroma_data:/chroma/chroma
+
+  # Open Source Identity: Keycloak
+  keycloak:
+    image: quay.io/keycloak/keycloak:latest
+    command: start-dev
+    environment:
+      KC_DB: postgres
+      KC_DB_URL_HOST: postgres
+      KC_DB_URL_DATABASE: keycloak
+      KC_DB_SCHEMA: public
+      KC_DB_USERNAME: keycloak
+      KC_DB_PASSWORD: password
+      KEYCLOAK_ADMIN: admin
+      KEYCLOAK_ADMIN_PASSWORD: admin
+    ports:
+      - "8081:8080"
+
+volumes:
+  chroma_data:
